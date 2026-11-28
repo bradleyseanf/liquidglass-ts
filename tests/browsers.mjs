@@ -37,26 +37,27 @@ for (const name of targets.length
     );
     await page.mouse.down();
     const fixedX = Math.round(bounds.x + bounds.width * 0.41);
-    await page.mouse.move(
-      fixedX,
-      bounds.y + bounds.height / 2,
-      { steps: 12 },
-    );
+    await page.mouse.move(fixedX, bounds.y + bounds.height / 2, { steps: 12 });
     const selection = bar.locator(".lg-selection");
     // Let the initial press and lateral impulse settle before isolating each axis.
-    await selection.evaluate(el => new Promise((resolve, reject) => {
-      const start = performance.now();
-      let previous, stable = 0;
-      function sample() {
-        const position = el.style.translate;
-        stable = position && previous === position ? stable + 1 : 0;
-        previous = position;
-        if (stable >= 5) resolve();
-        else if (performance.now() - start > 8000) reject(Error("Held tab never settled"));
-        else requestAnimationFrame(sample);
-      }
-      requestAnimationFrame(sample);
-    }));
+    await selection.evaluate(
+      (el) =>
+        new Promise((resolve, reject) => {
+          const start = performance.now();
+          let previous,
+            stable = 0;
+          function sample() {
+            const position = el.style.translate;
+            stable = position && previous === position ? stable + 1 : 0;
+            previous = position;
+            if (stable >= 5) resolve();
+            else if (performance.now() - start > 8000)
+              reject(Error("Held tab never settled"));
+            else requestAnimationFrame(sample);
+          }
+          requestAnimationFrame(sample);
+        }),
+    );
     const heldBox = await selection.boundingBox(),
       restingY = heldBox.y;
     assert(
@@ -72,33 +73,29 @@ for (const name of targets.length
         name + " let vertical input steer the navbar lens",
       );
     }
-    const heights = selection.evaluate(
-      (el) =>
-        new Promise((resolve) => {
-          const samples = [];
-          const start = performance.now();
-          function sample() {
-            const nav = el.parentElement;
-            samples.push([
-              el.getBoundingClientRect().y,
-              ...[".lg-surface", ".lg-items"].flatMap((selector) => {
-                const r = nav.querySelector(selector).getBoundingClientRect();
-                return [r.x, r.y];
-              }),
-            ]);
-            if (performance.now() - start < 650) requestAnimationFrame(sample);
-            else resolve(samples);
-          }
-          sample();
-        }),
-    );
-    await page.mouse.move(
-      bounds.x + bounds.width * 0.8,
-      bounds.y + bounds.height + 30,
-      { steps: 8 },
-    );
-    await page.mouse.move(fixedX, bounds.y + bounds.height + 30, { steps: 8 });
-    const frames = await heights;
+    // Synchronize the reversal and the measurements to rendered frames. A fixed
+    // sampling window can finish before a busy runner delivers the return drag.
+    const sampleFrame = () =>
+      selection.evaluate(
+        (el) =>
+          new Promise((resolve) => {
+            requestAnimationFrame(() => {
+              const nav = el.parentElement;
+              resolve([
+                el.getBoundingClientRect().y,
+                ...[".lg-surface", ".lg-items"].flatMap((selector) => {
+                  const r = nav.querySelector(selector).getBoundingClientRect();
+                  return [r.x, r.y];
+                }),
+              ]);
+            });
+          }),
+      );
+    const frames = [await sampleFrame()];
+    for (const x of [bounds.x + bounds.width * 0.8, fixedX]) {
+      await page.mouse.move(x, bounds.y + bounds.height + 30);
+      for (let frame = 0; frame < 12; frame++) frames.push(await sampleFrame());
+    }
     assert(
       frames.every((row) =>
         row.slice(1).every((v, i) => v === frames[0][i + 1]),
