@@ -28,8 +28,14 @@ document.body.append(wifi.element);
 | --- | --- |
 | Lens over HTML text or pictures | `attachGlass(overlay, material, radius, backdrop)` |
 | Lens over a canvas you draw | `new LiquidGlass().draw(…)` |
-| Tab bar, slider, switch | `createTabBar`, `createGlassSlider`, `createGlassSwitch` from `liquidglass-ts/controls` |
+| Tab bar | `createTabBar` |
+| Slider | `createGlassSlider` |
+| Switch | `createGlassSwitch` |
 
-![Tab bar, slider and held glass switch in the playground](https://raw.githubusercontent.com/bradleyseanf/liquidglass-ts/main/assets/controls.png)
+| Held control | Live playground capture |
+| --- | --- |
+| Tab bar mid-drag | <img width="310" alt="The glass selection refracts the Library and Favorites tabs" src="https://raw.githubusercontent.com/bradleyseanf/liquidglass-ts/main/assets/tab-bar-held.png"> |
+| Slider mid-drag | <img width="205" alt="Expanded glass slider thumb bending the blue track" src="https://raw.githubusercontent.com/bradleyseanf/liquidglass-ts/main/assets/slider-held.png"> |
+| Switch held on | <img width="106" alt="Expanded switch lens revealing the green rail" src="https://raw.githubusercontent.com/bradleyseanf/liquidglass-ts/main/assets/switch-held.png"> |
 
 For HTML lenses, position the overlay above a separate backdrop element and pass both to `attachGlass`. For canvas lenses, redraw after the source or lens moves.
