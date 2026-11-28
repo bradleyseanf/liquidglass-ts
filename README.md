@@ -45,4 +45,12 @@ document.body.append(wifi.element);
 
 For smoked glass, call `setMaterial({ tint: "#000000", tintOpacity: 0.35 })` on a lens or control. Choose another CSS color for a colored tint, or set opacity to zero for clear glass. Canvas lenses take the same options in `draw`.
 
-For HTML lenses, position the overlay above a separate backdrop element and pass both to `attachGlass`. For canvas lenses, redraw after the source or lens moves.
+For HTML lenses, position the overlay above a separate backdrop element and pass both to `attachGlass`. For canvas lenses, use an origin-clean source canvas and redraw after the source or lens moves.
+
+The control constructors call `onChange` once with the initial value. Sliders report a fraction from 0 to 1. Tab indices start at zero. Each tab mounts the SVG element you supply as its icon, so use trusted SVGs. Labels are plain text. Call `destroy()` when removing a control or detaching an HTML lens.
+
+## Working locally
+
+Run `npm ci` to install the development dependencies and `npm run dev` to build and serve the playground. The library lives in `src/` and the playground lives in `site/`.
+
+To run the browser checks for one engine, install it with `npx playwright-core install --with-deps firefox` and run `npm test -- firefox`. The full `npm test` suite uses Chrome, Edge, Firefox, and WebKit.

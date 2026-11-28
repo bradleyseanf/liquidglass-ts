@@ -19,6 +19,7 @@ jobs:
       contents: write
     outputs:
       version: ${{ steps.version.outputs.value }}
+      integrity: ${{ steps.package.outputs.integrity }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -30,14 +31,19 @@ jobs:
       - id: version
         run: echo "value=$(node scripts/release-version.mjs)" >> "$GITHUB_OUTPUT"
       - name: Create release and attach installable package
+        id: package
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.value }}
         run: |
           npm version "$VERSION" --no-git-tag-version --allow-same-version
           npm pack
+          archive="liquidglass-ts-$VERSION.tgz"
+          digest=$(openssl dgst -sha512 -binary "$archive" | openssl base64 -A)
+          echo "integrity=sha512-$digest" >> "$GITHUB_OUTPUT"
           if ! gh release view "v$VERSION" >/dev/null 2>&1; then
-            gh release create "v$VERSION" "liquidglass-ts-$VERSION.tgz" --target "$GITHUB_SHA" --title "liquidglass-ts $VERSION" --generate-notes
+            gh release create "v$VERSION" "$archive" --target "$GITHUB_SHA" --title "liquidglass-ts $VERSION" --generate-notes
           fi
   npm:
     needs: release
@@ -51,13 +57,19 @@ jobs:
           node-version: 24
           registry-url: https://registry.npmjs.org
       - name: Publish release tarball through trusted publishing
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.release.outputs.version }}
+          EXPECTED_INTEGRITY: ${{ needs.release.outputs.integrity }}
         run: |
-          gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" --pattern '*.tgz'
           archive="liquidglass-ts-$VERSION.tgz"
+          gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" --pattern "$archive"
           local_integrity="sha512-$(openssl dgst -sha512 -binary "$archive" | openssl base64 -A)"
+          if [ "$local_integrity" != "$EXPECTED_INTEGRITY" ]; then
+            echo "Release asset differs from the package built by this workflow." >&2
+            exit 1
+          fi
           published=$(npm view "liquidglass-ts@$VERSION" dist.integrity 2>/dev/null || true)
           if [ -n "$published" ]; then
             test "$published" = "$local_integrity"

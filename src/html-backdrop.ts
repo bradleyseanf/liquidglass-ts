@@ -1,3 +1,68 @@
+function copyStyles(
+  source: Element,
+  target: HTMLElement | SVGElement,
+  properties?: readonly string[],
+) {
+  const computed = getComputedStyle(source);
+  for (const property of properties ?? computed)
+    target.style.setProperty(property, computed.getPropertyValue(property));
+}
+
+function snapshotSvg(original: SVGSVGElement) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", original.getAttribute("viewBox") ?? "0 0 24 24");
+  copyStyles(original, svg, ["width", "height", "fill", "color", "display"]);
+  for (const child of original.querySelectorAll("path")) {
+    const path = document.createElementNS(ns, "path");
+    path.setAttribute("d", child.getAttribute("d") ?? "");
+    copyStyles(child, path, [
+      "fill",
+      "fill-rule",
+      "stroke",
+      "stroke-width",
+      "stroke-linejoin",
+      "stroke-linecap",
+    ]);
+    svg.append(path);
+  }
+  return svg;
+}
+
+function snapshot(original: Element): HTMLElement | null {
+  // Rebuild passive visuals without copying active elements or event handlers.
+  if (
+    !/^(DIV|SECTION|ARTICLE|MAIN|HEADER|FOOTER|P|H[1-6]|A|EM|I|B|STRONG|SPAN|SMALL|BR|BUTTON|FIGURE|FIGCAPTION|CANVAS|IMG)$/.test(
+      original.tagName,
+    )
+  )
+    return null;
+  const tag = original.localName;
+  const clone = document.createElement(
+    tag === "img" || tag === "canvas" || tag === "br" ? tag : "div",
+  );
+  copyStyles(original, clone);
+  if (original instanceof HTMLImageElement) {
+    for (const attribute of ["crossorigin", "referrerpolicy"]) {
+      const value = original.getAttribute(attribute);
+      if (value !== null) clone.setAttribute(attribute, value);
+    }
+    if (original.currentSrc)
+      (clone as HTMLImageElement).src = original.currentSrc;
+    return clone;
+  }
+
+  for (const child of original.childNodes) {
+    if (child.nodeType === Node.TEXT_NODE) clone.append(child.textContent ?? "");
+    else if (child instanceof SVGSVGElement) clone.append(snapshotSvg(child));
+    else if (child instanceof Element) {
+      const node = snapshot(child);
+      if (node) clone.append(node);
+    }
+  }
+  return clone;
+}
+
 /** Local fallback for engines that reject URL filters on the backdrop. An explicitly
  * registered, small image/text subtree is mirrored behind a normal SVG filter. */
 export function mirrorBackdrop(
@@ -5,13 +70,9 @@ export function mirrorBackdrop(
   source: HTMLElement,
   filterId: string,
 ) {
-  if (source.contains(host) || host.contains(source))
-    throw new Error("The backdrop and lens must be separate layers.");
   const clip = document.createElement("span"),
     layer = document.createElement("span"),
     veil = document.createElement("span");
-  const isolation = host.style.isolation;
-  host.style.isolation = "isolate";
   clip.inert = true;
   clip.setAttribute("aria-hidden", "true");
   clip.style.cssText =
@@ -21,78 +82,10 @@ export function mirrorBackdrop(
   veil.style.cssText =
     "position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 100vmax var(--lg-glass-tint,transparent)";
   clip.append(layer, veil);
-  host.prepend(clip);
   let copy: HTMLElement | undefined,
     dirty = true,
     frame = 0,
     visible = false;
-  function snapshot(original: Element): HTMLElement | null {
-    // Mirror passive visuals. Interactive controls, embedded documents and scripts
-    // are deliberately outside the text/photo source contract.
-    if (
-      !/^(DIV|SECTION|ARTICLE|MAIN|HEADER|FOOTER|P|H[1-6]|A|EM|I|B|STRONG|SPAN|SMALL|BR|BUTTON|FIGURE|FIGCAPTION|CANVAS|IMG)$/.test(
-        original.tagName,
-      )
-    )
-      return null;
-    const clone = document.createElement(
-      original.tagName === "IMG"
-        ? "img"
-        : original.tagName === "CANVAS"
-          ? "canvas"
-          : "div",
-    );
-    const css = getComputedStyle(original);
-    for (const property of css)
-      clone.style.setProperty(property, css.getPropertyValue(property));
-    if (original instanceof HTMLImageElement)
-      (clone as HTMLImageElement).src = original.currentSrc || original.src;
-    else
-      for (const child of original.childNodes) {
-        if (child.nodeType === Node.TEXT_NODE)
-          clone.append(child.textContent ?? "");
-        else if (child instanceof SVGSVGElement) {
-          const svg = document.createElementNS(
-            "http://www.w3.org/2000/svg",
-            "svg",
-          );
-          svg.setAttribute(
-            "viewBox",
-            child.getAttribute("viewBox") ?? "0 0 24 24",
-          );
-          for (const prop of ["width", "height", "fill", "color", "display"])
-            svg.style.setProperty(
-              prop,
-              getComputedStyle(child).getPropertyValue(prop),
-            );
-          child.querySelectorAll("path").forEach((p) => {
-            const path = document.createElementNS(
-              "http://www.w3.org/2000/svg",
-              "path",
-            );
-            path.setAttribute("d", p.getAttribute("d") ?? "");
-            for (const prop of [
-              "fill",
-              "fill-rule",
-              "stroke",
-              "stroke-width",
-              "stroke-linejoin",
-              "stroke-linecap",
-            ])
-              path.style.setProperty(
-                prop,
-                getComputedStyle(p).getPropertyValue(prop),
-              );
-            svg.append(path);
-          });
-          clone.append(svg);
-        } else if (child instanceof Element) {
-          const node = snapshot(child);
-          if (node) clone.append(node);
-        }
-      }
-    return clone;
-  }
   function paint() {
     frame = 0;
     if (!visible) return;
@@ -161,11 +154,12 @@ export function mirrorBackdrop(
     visible = entries[0].isIntersecting;
     if (visible && !frame) frame = requestAnimationFrame(paint);
   });
-  show.observe(host);
   const mark = () => {
     dirty = true;
   };
   const mutations = new MutationObserver(mark);
+  const resize = new ResizeObserver(mark);
+  show.observe(host);
   mutations.observe(source, {
     subtree: true,
     childList: true,
@@ -174,17 +168,17 @@ export function mirrorBackdrop(
   });
   if (source.parentElement)
     mutations.observe(source.parentElement, { attributes: true });
-  const resize = new ResizeObserver(mark);
   resize.observe(source);
   source.addEventListener("load", mark, true);
+  host.prepend(clip);
   return () => {
     visible = false;
     cancelAnimationFrame(frame);
     show.disconnect();
+    show.takeRecords();
     resize.disconnect();
     mutations.disconnect();
     source.removeEventListener("load", mark, true);
     clip.remove();
-    host.style.isolation = isolation;
   };
 }

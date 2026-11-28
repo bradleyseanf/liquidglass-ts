@@ -121,11 +121,13 @@ export class LiquidGlass {
     const { w, h, radius, bend, depth, light } = shape;
     const key = [w, h, radius, bend, depth, light, profile].join(",");
     if (this.key !== key) {
-      this.key = key;
+      const map = displacement(shape, false, profile === "tab");
+      const output = this.ctx.createImageData(w, h);
       this.canvas.width = this.patch.width = w;
       this.canvas.height = this.patch.height = h;
-      this.map = displacement(shape, false, profile === "tab");
-      this.output = this.ctx.createImageData(w, h);
+      this.map = map;
+      this.output = output;
+      this.key = key;
     }
     const sx = source.width / logicalWidth,
       sy = source.height / logicalHeight;
@@ -234,53 +236,67 @@ export function attachGlass(
   warp.setAttribute("yChannelSelector", "G");
   filter.append(image, warp);
   svg.append(filter);
-  document.body.append(svg);
-  const props = [
+  function rememberStyle(property: string) {
+    const value = element.style.getPropertyValue(property);
+    const priority = element.style.getPropertyPriority(property);
+    return () => element.style.setProperty(property, value, priority);
+  }
+  const corners = [
+    "border-top-left-radius",
+    "border-top-right-radius",
+    "border-bottom-right-radius",
+    "border-bottom-left-radius",
+  ];
+  const declared = Array.from(element.style);
+  // A var() shorthand can serialize only as a shorthand. With an individual
+  // override, leave any corner whose original expression CSSOM hides untouched.
+  const radii =
+    element.style.borderRadius || !corners.some((p) => declared.includes(p))
+      ? ["border-radius"]
+      : corners.filter((p) => !declared.includes(p) || element.style.getPropertyValue(p));
+  const restoreStyles = [
     "backdrop-filter",
-    "border-radius",
+    ...radii,
     "box-shadow",
     "--lg-glass-tint",
-  ] as const;
-  const previous = props.map((p) => element.style.getPropertyValue(p));
+  ].map(rememberStyle);
+  let destroyed = false;
   let stopMirror: (() => void) | undefined,
+    restoreIsolation: (() => void) | undefined,
     activeSource: HTMLElement | undefined;
   function setBackdrop(next?: HTMLElement) {
-    if (activeSource === next) return;
-    stopMirror?.();
-    stopMirror = undefined;
-    activeSource = next;
-    if (
+    if (destroyed || activeSource === next) return;
+    if (next && (next.contains(element) || element.contains(next)))
+      throw new Error("The backdrop and lens must be separate layers.");
+    const nextMirror =
       next &&
       (navigator.vendor !== "Google Inc." ||
         !CSS.supports("backdrop-filter", "url(#" + id + ")"))
-    )
-      stopMirror = mirrorBackdrop(element, next, id);
-    element.style.backdropFilter = stopMirror ? "none" : "url(#" + id + ")";
-    update();
+        ? mirrorBackdrop(element, next, id)
+        : undefined;
+    try {
+      update(Boolean(nextMirror));
+    } catch (error) {
+      nextMirror?.();
+      throw error;
+    }
+    stopMirror?.();
+    stopMirror = nextMirror;
+    activeSource = next;
+    if (nextMirror) {
+      restoreIsolation ??= rememberStyle("isolation");
+      element.style.isolation = "isolate";
+    } else {
+      restoreIsolation?.();
+      restoreIsolation = undefined;
+    }
   }
   let options = { ...initial };
   let lastKey = "";
-  function update() {
-    const w = element.offsetWidth,
-      h = element.offsetHeight;
-    if (!w || !h) return;
-    const shape = geometry(
-      { x: 0, y: 0, width: w, height: h, radius },
-      options,
-    );
-    const key = [w, h, shape.radius, shape.bend, shape.depth, shape.light].join(
-      ",",
-    );
-    const opacity = clamp(options.tintOpacity ?? 0.25, 1);
-    const tint =
-      options.tint && opacity && CSS.supports("color", options.tint)
-        ? `color-mix(in srgb, ${options.tint} ${opacity * 100}%, transparent)`
-        : "transparent";
-    element.style.setProperty("--lg-glass-tint", tint);
-    const fill = stopMirror ? "" : ", inset 0 0 0 100vmax var(--lg-glass-tint)";
-    element.style.boxShadow = `inset .5px 1px 1px rgba(255,255,255,${shape.light * 0.62}), inset -.6px -.8px .8px rgba(16,30,42,${shape.light * 0.3}), var(--lg-shadow,0 2px 5px #10182019)${fill}`;
+  function updateFilter(shape: ReturnType<typeof geometry>) {
+    const { w, h } = shape;
+    const key = [w, h, shape.radius, shape.bend, shape.depth].join(",");
     if (lastKey === key) return;
-    lastKey = key;
     const map = displacement(shape, profile === "track"),
       scratch = document.createElement("canvas");
     scratch.width = w;
@@ -301,30 +317,66 @@ export function attachGlass(
       pixels.data[i * 4 + 3] = 255;
     }
     c.putImageData(pixels, 0, 0);
+    const url = scratch.toDataURL();
     for (const node of [filter, image]) {
       node.setAttribute("width", String(w));
       node.setAttribute("height", String(h));
     }
-    image.setAttribute("href", scratch.toDataURL());
+    image.setAttribute("href", url);
     warp.setAttribute("scale", String(2 * peak));
-    element.style.backdropFilter = stopMirror ? "none" : "url(#" + id + ")";
-    element.style.borderRadius = shape.radius + "px";
+    lastKey = key;
   }
-  const observer = new ResizeObserver(update);
-  setBackdrop(source);
-  observer.observe(element);
-  update();
+  function update(mirrored = Boolean(stopMirror)) {
+    if (destroyed) return;
+    const w = element.offsetWidth,
+      h = element.offsetHeight;
+    if (!w || !h) return;
+    const shape = geometry(
+      { x: 0, y: 0, width: w, height: h, radius },
+      options,
+    );
+    updateFilter(shape);
+    const opacity = clamp(options.tintOpacity ?? 0.25, 1);
+    const tint =
+      options.tint && opacity && CSS.supports("color", options.tint)
+        ? `color-mix(in srgb, ${options.tint} ${opacity * 100}%, transparent)`
+        : "transparent";
+    element.style.setProperty("--lg-glass-tint", tint);
+    const fill = mirrored ? "" : ", inset 0 0 0 100vmax var(--lg-glass-tint)";
+    element.style.boxShadow = `inset .5px 1px 1px rgba(255,255,255,${shape.light * 0.62}), inset -.6px -.8px .8px rgba(16,30,42,${shape.light * 0.3}), var(--lg-shadow,0 2px 5px #10182019)${fill}`;
+    element.style.backdropFilter = mirrored ? "none" : "url(#" + id + ")";
+    for (const property of radii)
+      element.style.setProperty(property, shape.radius + "px");
+  }
+  const observer = new ResizeObserver(() => update());
+  function destroy() {
+    if (destroyed) return;
+    destroyed = true;
+    observer.disconnect();
+    stopMirror?.();
+    restoreIsolation?.();
+    activeSource = undefined;
+    stopMirror = undefined;
+    restoreIsolation = undefined;
+    svg.remove();
+    restoreStyles.forEach((restore) => restore());
+  }
+  try {
+    document.body.append(svg);
+    if (source) setBackdrop(source);
+    else update();
+    observer.observe(element);
+  } catch (error) {
+    destroy();
+    throw error;
+  }
   return {
     setBackdrop,
     setMaterial(changes: Partial<Material>) {
+      if (destroyed) return;
       options = { ...options, ...changes };
       update();
     },
-    destroy() {
-      observer.disconnect();
-      stopMirror?.();
-      svg.remove();
-      props.forEach((p, i) => element.style.setProperty(p, previous[i]));
-    },
+    destroy,
   };
 }

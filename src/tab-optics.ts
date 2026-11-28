@@ -95,7 +95,8 @@ export function tabOptics(items: HTMLElement, thumb: HTMLElement) {
     if (!lens.canvas.parentElement) thumb.append(lens.canvas);
   }
   function schedule() {
-    if (!pending) pending = requestAnimationFrame(render);
+    if (!pending && lens.canvas.parentElement === thumb)
+      pending = requestAnimationFrame(render);
   }
   return {
     draw(options: Partial<Material>) {

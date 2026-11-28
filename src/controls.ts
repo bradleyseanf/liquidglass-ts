@@ -2,20 +2,22 @@ import { glassMotion } from "./motion.js";
 import { tabOptics } from "./tab-optics.js";
 import { attachGlass, type Material } from "./glass.js";
 
-type Drag = (fraction: number) => void;
+type Drag = (fraction: number, start: number) => void;
 const unit = (n: number) => Math.min(1, Math.max(0, n));
 /** Captures a single pointer. Canceled gestures restore the committed value. */
 function track(
   el: HTMLElement,
+  signal: AbortSignal,
   preview: Drag,
   commit: Drag,
   cancel: () => void,
+  bounds = el,
 ) {
   let pointer: number | null = null;
-  const events = new AbortController(),
-    opts = { signal: events.signal };
+  let start = 0;
+  const opts = { signal };
   const at = (e: PointerEvent) => {
-    const r = el.getBoundingClientRect();
+    const r = bounds.getBoundingClientRect();
     return unit((e.clientX - r.left) / r.width);
   };
   el.addEventListener(
@@ -25,14 +27,15 @@ function track(
       pointer = e.pointerId;
       el.setPointerCapture(pointer);
       el.dataset.held = "";
-      preview(at(e));
+      start = at(e);
+      preview(start, start);
     },
     opts,
   );
   el.addEventListener(
     "pointermove",
     (e) => {
-      if (pointer === e.pointerId) preview(at(e));
+      if (pointer === e.pointerId) preview(at(e), start);
     },
     opts,
   );
@@ -42,22 +45,19 @@ function track(
       if (pointer !== e.pointerId) return;
       pointer = null;
       delete el.dataset.held;
-      commit(at(e));
+      commit(at(e), start);
     },
     opts,
   );
-  el.addEventListener(
-    "lostpointercapture",
-    () => {
-      if (pointer !== null) {
-        pointer = null;
-        delete el.dataset.held;
-        cancel();
-      }
-    },
-    opts,
-  );
-  return () => events.abort();
+  function cancelPointer(e: PointerEvent) {
+    if (pointer !== e.pointerId) return;
+    if (e.type === "lostpointercapture" && el.hasPointerCapture(e.pointerId)) return;
+    pointer = null;
+    delete el.dataset.held;
+    cancel();
+  }
+  el.addEventListener("pointercancel", cancelPointer, opts);
+  el.addEventListener("lostpointercapture", cancelPointer, opts);
 }
 function part(parent: HTMLElement, klass: string) {
   const node = document.createElement("span");
@@ -79,8 +79,8 @@ function moveLayers(
 }
 function binding(
   el: HTMLElement,
-  parts: HTMLElement[],
-  lenses: ReturnType<typeof attachGlass>[],
+  lens: ReturnType<typeof attachGlass>,
+  events: AbortController,
   cleanup: () => void,
   backdrop?: ReturnType<typeof attachGlass>,
 ) {
@@ -89,13 +89,13 @@ function binding(
     setBackdrop(source?: HTMLElement) {
       backdrop?.setBackdrop(source);
     },
-    setMaterial(m: Partial<Material>) {
-      lenses.forEach((l) => l.setMaterial(m));
-    },
+    setMaterial: lens.setMaterial,
     destroy() {
+      if (events.signal.aborted) return;
+      delete el.dataset.held;
+      events.abort();
       cleanup();
-      lenses.forEach((l) => l.destroy());
-      parts.forEach((p) => p.remove());
+      lens.destroy();
       el.remove();
     },
   };
@@ -105,11 +105,12 @@ export interface GlassTab {
   icon: SVGElement;
 }
 export function createTabBar(
-  tabs: GlassTab[],
+  tabs: readonly GlassTab[],
   onChange: (index: number) => void,
 ) {
   if (!tabs.length) throw new Error("Provide at least one tab.");
   const el = document.createElement("nav");
+  const events = new AbortController();
   el.className = "lg-tabs";
   el.setAttribute("aria-label", "Sections");
   el.style.setProperty("--count", String(tabs.length));
@@ -126,12 +127,15 @@ export function createTabBar(
     b.type = "button";
     b.append(icon, document.createTextNode(label));
     items.append(b);
-    b.onclick = (e) => {
-      if (e.detail === 0) select(index);
-    };
+    b.addEventListener(
+      "click",
+      (e) => {
+        if (e.detail === 0) select(index);
+      },
+      { signal: events.signal },
+    );
     return b;
   });
-  const bar = attachGlass(surface);
   const selection = tabOptics(items, thumb);
   let material: Partial<Material> = {};
   let index = 0;
@@ -139,7 +143,8 @@ export function createTabBar(
     selection.clear();
     viewport.style.clipPath = "";
   }
-  function cutAperture() {
+  function drawLens() {
+    selection.draw(material);
     // The clear lens supplies the pixels inside this hole; the original glyphs
     // remain visible outside it. Both rectangles use viewport coordinates.
     const base = viewport.getBoundingClientRect(),
@@ -148,73 +153,21 @@ export function createTabBar(
       y = r.top - base.top,
       right = x + r.width,
       bottom = y + r.height;
-    const a = Math.min(r.width, r.height) / 2;
-    viewport.style.clipPath =
-      'path(evenodd,"M0 0H' +
-      base.width +
-      "V" +
-      base.height +
-      "H0Z M" +
-      (x + a) +
-      " " +
-      y +
-      "H" +
-      (right - a) +
-      "A" +
-      a +
-      " " +
-      a +
-      " 0 0 1 " +
-      right +
-      " " +
-      (y + a) +
-      "V" +
-      (bottom - a) +
-      "A" +
-      a +
-      " " +
-      a +
-      " 0 0 1 " +
-      (right - a) +
-      " " +
-      bottom +
-      "H" +
-      (x + a) +
-      "A" +
-      a +
-      " " +
-      a +
-      " 0 0 1 " +
-      x +
-      " " +
-      (bottom - a) +
-      "V" +
-      (y + a) +
-      "A" +
-      a +
-      " " +
-      a +
-      " 0 0 1 " +
-      (x + a) +
-      " " +
-      y +
-      'Z")';
+    const radius = Math.min(r.width, r.height) / 2;
+    const arc = `A${radius} ${radius} 0 0 1`;
+    const aperture = [
+      `M${x + radius} ${y} H${right - radius}`,
+      `${arc} ${right} ${y + radius} V${bottom - radius}`,
+      `${arc} ${right - radius} ${bottom} H${x + radius}`,
+      `${arc} ${x} ${bottom - radius} V${y + radius}`,
+      `${arc} ${x + radius} ${y} Z`,
+    ].join(" ");
+    viewport.style.clipPath = `path(evenodd, "M0 0H${base.width}V${base.height}H0Z ${aperture}")`;
   }
-  const stopNavMotion = glassMotion(el, 8, (x, y) => {
-    thumb.style.translate = x || y ? x + "px " + y + "px" : "";
-    if (el.hasAttribute("data-held")) {
-      cutAperture();
-      selection.draw(material);
-    }
-  });
   function position(n: number) {
     thumb.style.setProperty("--tab", String(n));
-    if (el.hasAttribute("data-held")) {
-      selection.draw(material);
-      cutAperture();
-    } else {
-      clearLens();
-    }
+    if (el.hasAttribute("data-held")) drawLens();
+    else clearLens();
   }
   function select(i: number) {
     index = i;
@@ -224,28 +177,35 @@ export function createTabBar(
     );
     onChange(i);
   }
-  const stop = track(
-    el,
-    (f) =>
-      position(Math.max(0, Math.min(tabs.length - 1, f * tabs.length - 0.5))),
-    (f) => select(Math.min(tabs.length - 1, Math.floor(f * tabs.length))),
-    () => position(index),
-  );
   select(0);
+  const bar = attachGlass(surface);
+  const stopMotion = glassMotion(el, 8, (x, y) => {
+    thumb.style.translate = x || y ? x + "px " + y + "px" : "";
+    if (el.hasAttribute("data-held")) drawLens();
+  });
+  const count = buttons.length;
+  track(
+    el,
+    events.signal,
+    (f) => position(Math.max(0, Math.min(count - 1, f * count - 0.5))),
+    (f) => select(Math.min(count - 1, Math.floor(f * count))),
+    () => position(index),
+    items,
+  );
   const bindingResult = binding(
     el,
-    [],
-    [bar],
+    bar,
+    events,
     () => {
-      stopNavMotion();
+      stopMotion();
       clearLens();
-      stop();
     },
     bar,
   );
   return {
     ...bindingResult,
     setMaterial(m: Partial<Material>) {
+      if (events.signal.aborted) return;
       material = { ...material, ...m };
       bar.setMaterial(m);
       if (el.hasAttribute("data-held")) selection.draw(material);
@@ -258,6 +218,8 @@ export function createGlassSlider(
   onChange: (v: number) => void,
 ) {
   const el = document.createElement("div");
+  const events = new AbortController();
+  const opts = { signal: events.signal };
   el.className = "lg-slider";
   const rail = part(el, "lg-rail"),
     thumb = part(el, "lg-knob");
@@ -273,20 +235,31 @@ export function createGlassSlider(
     el.style.setProperty("--fraction", String(input.valueAsNumber / 100));
     onChange(input.valueAsNumber / 100);
   }
-  input.oninput = sync;
-  input.onpointerdown = () => (el.dataset.held = "");
-  input.onpointerup =
-    input.onpointercancel =
-    input.onlostpointercapture =
-      () => {
-        delete el.dataset.held;
-      };
+  input.addEventListener("input", sync, opts);
+  let pointer: number | null = null;
+  input.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (pointer !== null || e.button !== 0) return;
+      pointer = e.pointerId;
+      el.dataset.held = "";
+    },
+    opts,
+  );
+  function release(e: PointerEvent) {
+    if (pointer !== e.pointerId) return;
+    pointer = null;
+    delete el.dataset.held;
+  }
+  input.addEventListener("pointerup", release, opts);
+  input.addEventListener("pointercancel", release, opts);
+  input.addEventListener("lostpointercapture", release, opts);
   sync();
   const lens = attachGlass(thumb, {}, Infinity, rail, "track");
   const stopMotion = glassMotion(el, 5, (x, y) =>
     moveLayers(rail, thumb, x, y),
   );
-  return binding(el, [rail, thumb], [lens], stopMotion);
+  return binding(el, lens, events, stopMotion);
 }
 export function createGlassSwitch(
   label: string,
@@ -294,50 +267,43 @@ export function createGlassSwitch(
   onChange: (checked: boolean) => void,
 ) {
   const el = document.createElement("button");
+  const events = new AbortController();
   el.type = "button";
   el.className = "lg-switch";
   el.setAttribute("role", "switch");
   el.setAttribute("aria-label", label);
   const rail = part(el, "lg-switch-rail");
   const thumb = part(el, "lg-switch-thumb");
-  let checked = initial,
-    start = 0;
+  let checked = initial;
+  function position(f: number) {
+    thumb.style.setProperty("--toggle", String(f));
+  }
   function set(v: boolean) {
     checked = v;
     el.setAttribute("aria-checked", String(v));
-    thumb.style.setProperty("--toggle", v ? "1" : "0");
+    position(Number(v));
     onChange(v);
   }
-  let first = true;
-  const stop = track(
+  track(
     el,
-    (f) => {
-      if (first) {
-        start = f;
-        first = false;
-      }
-      if (Math.abs(f - start) > 0.1)
-        thumb.style.setProperty("--toggle", String(unit((f - 0.24) / 0.52)));
+    events.signal,
+    (f, start) => {
+      if (Math.abs(f - start) > 0.1) position(unit((f - 0.24) / 0.52));
     },
-    (f) => {
-      first = true;
-      set(Math.abs(f - start) < 0.12 ? !checked : f >= 0.5);
-    },
-    () => {
-      first = true;
-      set(checked);
-    },
+    (f, start) => set(Math.abs(f - start) < 0.12 ? !checked : f >= 0.5),
+    () => position(Number(checked)),
   );
-  el.onclick = (e) => {
-    if (e.detail === 0) set(!checked);
-  };
+  el.addEventListener(
+    "click",
+    (e) => {
+      if (e.detail === 0) set(!checked);
+    },
+    { signal: events.signal },
+  );
   set(initial);
   const lens = attachGlass(thumb, {}, Infinity, rail, "track");
   const stopMotion = glassMotion(el, 4, (x, y) =>
     moveLayers(rail, thumb, x, y),
   );
-  return binding(el, [], [lens], () => {
-    stopMotion();
-    stop();
-  });
+  return binding(el, lens, events, stopMotion);
 }

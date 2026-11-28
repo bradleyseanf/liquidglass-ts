@@ -1,6 +1,8 @@
 // Exercise actual composited pixels: accepting CSS filter syntax is insufficient.
 import assert from "node:assert/strict";
 import { launch, openFixture } from "./browser-fixture.mjs";
+import { checkBackdrop } from "./backdrop.mjs";
+import { checkControls } from "./controls.mjs";
 import { PNG } from "pngjs";
 
 const targets = process.argv.slice(2);
@@ -73,40 +75,50 @@ for (const name of targets.length
         name + " let vertical input steer the navbar lens",
       );
     }
-    // Synchronize the reversal and the measurements to rendered frames. A fixed
-    // sampling window can finish before a busy runner delivers the return drag.
-    const sampleFrame = () =>
-      selection.evaluate(
-        (el) =>
-          new Promise((resolve) => {
-            requestAnimationFrame(() => {
-              const nav = el.parentElement;
-              resolve([
-                el.getBoundingClientRect().y,
-                ...[".lg-surface", ".lg-items"].flatMap((selector) => {
-                  const r = nav.querySelector(selector).getBoundingClientRect();
-                  return [r.x, r.y];
-                }),
-              ]);
-            });
-          }),
+    // Sample in the page so a Playwright round trip cannot miss a bounce peak.
+    const recording = await selection.evaluateHandle((el) => {
+      const layers = [".lg-surface", ".lg-items"].map((selector) =>
+        el.parentElement.querySelector(selector),
       );
-    const frames = [await sampleFrame()];
+      const frames = [];
+      let frame;
+      function sample() {
+        const row = [el.getBoundingClientRect().y];
+        for (const layer of layers) {
+          const { x, y } = layer.getBoundingClientRect();
+          row.push(x, y);
+        }
+        frames.push(row);
+        frame = requestAnimationFrame(sample);
+      }
+      sample();
+      return {
+        stop() {
+          cancelAnimationFrame(frame);
+          return frames;
+        },
+      };
+    });
     for (const x of [bounds.x + bounds.width * 0.8, fixedX]) {
       await page.mouse.move(x, bounds.y + bounds.height + 30);
-      for (let frame = 0; frame < 12; frame++) frames.push(await sampleFrame());
+      await page.evaluate(async () => {
+        for (let frame = 0; frame < 12; frame++)
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+      });
     }
+    const frames = await recording.evaluate((recording) => recording.stop());
+    await recording.dispose();
     assert(
       frames.every((row) =>
         row.slice(1).every((v, i) => v === frames[0][i + 1]),
       ),
       name + " moved navbar or icon row",
     );
-    const samples = frames.map((row) => row[0]);
+    const offsets = frames.map((row) => row[0] - restingY);
+    const min = Math.min(...offsets), max = Math.max(...offsets);
     assert(
-      Math.min(...samples) < restingY - 1.5 &&
-        Math.max(...samples) > restingY + 1.5,
-      name + " horizontal drag produced no automatic bounce",
+      min < -1.5 && max > 1.5,
+      `${name} horizontal drag moved the lens vertically from ${min} to ${max}px`,
     );
 
     const canvas = bar.locator(".lg-selection canvas");
@@ -182,6 +194,8 @@ for (const name of targets.length
         assert(Math.abs(png.data[center + i] - v) < 3, name + " tint " + color),
       );
     }
+    await checkBackdrop(page);
+    await checkControls(page);
     assert.deepEqual(errors, []);
     console.log(name, browser.version(), "passed");
   } finally {

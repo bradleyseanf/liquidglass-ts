@@ -95,6 +95,7 @@ export function glassMotion(
   );
   function release(e: PointerEvent) {
     if (e.pointerId !== pointer) return;
+    if (e.type === "lostpointercapture" && target.hasPointerCapture(e.pointerId)) return;
     pointer = null;
     lift = 0;
     wake();
