@@ -1,0 +1,71 @@
+<!doctype html><meta charset="utf-8" /><link
+  rel="stylesheet"
+  href="/src/controls.css"
+/>
+<style>
+  body {
+    display: grid;
+    gap: 30px;
+    width: 420px;
+    padding: 30px;
+    background: #ddd;
+  }
+  #sample {
+    position: relative;
+    height: 100px;
+  }
+  #pattern {
+    height: 100%;
+    background: repeating-linear-gradient(
+      60deg,
+      #ef744d 0 7px,
+      #343763 7px 16px
+    );
+  }
+  #lens {
+    position: absolute;
+    left: 60px;
+    top: 10px;
+    width: 110px;
+    height: 80px;
+  }
+</style>
+<div id="sample">
+  <div id="pattern">Optical test</div>
+  <div id="lens"></div>
+</div>
+<script type="module">
+  import { attachGlass } from "/dist/src/glass.js";
+  import {
+    createTabBar,
+    createGlassSwitch,
+    createGlassSlider,
+  } from "/dist/src/controls.js";
+  const full = { refraction: 1, depth: 1, highlight: 1 };
+  const noop = () => {};
+  const tabs = createTabBar(
+    ["One", "Two", "Three", "Four", "Five"].map((label) => {
+      const icon = document.createElementNS(
+        "http://www.w3.org/2000/svg",
+        "svg",
+      );
+      icon.setAttribute("viewBox", "0 0 24 24");
+      icon.innerHTML = '<path d="M2 5h20v4H2ZM2 13h20v7H2Z"/>';
+      return { label, icon };
+    }),
+    noop,
+  );
+  const toggle = createGlassSwitch("Test switch", false, noop),
+    slider = createGlassSlider("Test slider", 0.4, noop);
+  for (const control of [tabs, toggle, slider]) {
+    document.body.append(control.element);
+    control.setMaterial(full);
+  }
+  attachGlass(
+    document.querySelector("#lens"),
+    full,
+    Infinity,
+    document.querySelector("#pattern"),
+  );
+  window.setRefraction = (value) => tabs.setMaterial({ refraction: value });
+</script>

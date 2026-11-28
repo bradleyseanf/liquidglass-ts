@@ -1,0 +1,87 @@
+name: Release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/browsers.yml
+  release:
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.version.outputs.value }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - id: version
+        run: echo "value=$(node scripts/release-version.mjs)" >> "$GITHUB_OUTPUT"
+      - name: Create release and attach installable package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          npm version "$VERSION" --no-git-tag-version --allow-same-version
+          npm pack
+          if ! gh release view "v$VERSION" >/dev/null 2>&1; then
+            gh release create "v$VERSION" "liquidglass-ts-$VERSION.tgz" --target "$GITHUB_SHA" --title "liquidglass-ts $VERSION" --generate-notes
+          fi
+  npm:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: Publish release tarball through trusted publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" --pattern '*.tgz'
+          archive="liquidglass-ts-$VERSION.tgz"
+          local_integrity="sha512-$(openssl dgst -sha512 -binary "$archive" | openssl base64 -A)"
+          published=$(npm view "liquidglass-ts@$VERSION" dist.integrity 2>/dev/null || true)
+          if [ -n "$published" ]; then
+            test "$published" = "$local_integrity"
+          else
+            npm publish "$archive" --access public --provenance
+          fi
+  pages:
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci && npm run build:pages
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/pages
+      - id: deploy
+        uses: actions/deploy-pages@v4

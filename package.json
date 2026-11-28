@@ -1,0 +1,52 @@
+{
+  "name": "liquidglass-ts",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/src/glass.d.ts",
+      "import": "./dist/src/glass.js"
+    },
+    "./controls": {
+      "types": "./dist/src/controls.d.ts",
+      "import": "./dist/src/controls.js"
+    },
+    "./controls.css": "./src/controls.css"
+  },
+  "files": [
+    "dist/src",
+    "src/controls.css"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "dev": "npm run build:pages && node scripts/serve-pages.mjs",
+    "prepack": "npm run build",
+    "test": "npm run build && node tests/browsers.mjs",
+    "build:pages": "npm run build && node scripts/build-pages.mjs",
+    "bench": "npm run build && node tests/performance.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.65.1",
+    "pngjs": "^7.0.0",
+    "typescript": "^5.9.3"
+  },
+  "description": "Live TypeScript glass refraction for web content, sliders, switches and tab bars.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bradleyseanf/liquidglass-ts.git"
+  },
+  "homepage": "https://bradleyseanf.github.io/liquidglass-ts/",
+  "bugs": {
+    "url": "https://github.com/bradleyseanf/liquidglass-ts/issues"
+  },
+  "keywords": [
+    "liquid-glass",
+    "glassmorphism",
+    "typescript",
+    "refraction"
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

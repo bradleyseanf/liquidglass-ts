@@ -1,0 +1,199 @@
+// Exercise actual composited pixels: accepting CSS filter syntax is insufficient.
+import assert from "node:assert/strict";
+import {launch,openFixture} from "./browser-fixture.mjs";
+import { PNG } from "pngjs";
+
+const targets = process.argv.slice(2);
+for (const name of targets.length
+  ? targets
+  : ["chrome", "edge", "firefox", "webkit"]) {
+  const browser=await launch(name);
+  try {
+    const page = await browser.newPage({
+      viewport: { width: 1000, height: 850 },
+    });
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await openFixture(page);
+    const sw = page.getByRole("switch", { name: "Test switch" });
+    const knob = sw.locator(".lg-switch-thumb"),
+      initial = await knob.boundingBox();
+    await page.mouse.move(
+      initial.x + initial.width / 2,
+      initial.y + initial.height / 2,
+    );
+    await page.mouse.down();
+    await page.waitForTimeout(1100);
+    assert.equal(await sw.getAttribute("aria-checked"), "false");
+    assert((await knob.boundingBox()).width > initial.width * 1.45);
+    await verifyWarp(page, knob, name + " held switch");
+    await page.mouse.up();
+    assert.equal(await sw.getAttribute("aria-checked"), "true");
+    const bar = page.locator(".lg-tabs"),
+      bounds = await bar.boundingBox();
+    await page.mouse.move(
+      bounds.x + bounds.width * 0.3,
+      bounds.y + bounds.height / 2,
+    );
+    await page.mouse.down();
+    await page.mouse.move(
+      bounds.x + bounds.width * 0.41,
+      bounds.y + bounds.height / 2,
+      { steps: 12 },
+    );
+    const selection = bar.locator(".lg-selection");
+    // Let the initial press and lateral impulse settle before isolating each axis.
+    await page.waitForTimeout(1100);
+    const heldBox = await selection.boundingBox(),
+      restingY = heldBox.y;
+    assert(
+      bounds.y - restingY > 1 &&
+        restingY + heldBox.height - bounds.y - bounds.height > 1,
+      name + " held lens must extend beyond both navbar edges",
+    );
+    const fixedX = bounds.x + bounds.width * 0.41;
+    for (const y of [bounds.y - 30, bounds.y + bounds.height + 30]) {
+      await page.mouse.move(fixedX + (y < bounds.y ? 2 : -2), y, { steps: 5 });
+      await page.waitForTimeout(200);
+      assert(
+        Math.abs((await selection.boundingBox()).y - restingY) < 0.5,
+        name + " let vertical input steer the navbar lens",
+      );
+    }
+    const heights = selection.evaluate(
+      (el) =>
+        new Promise((resolve) => {
+          const samples = [];
+          const start = performance.now();
+          function sample() {
+            const nav = el.parentElement;
+            samples.push([
+              el.getBoundingClientRect().y,
+              ...[".lg-surface", ".lg-items"].flatMap((selector) => {
+                const r = nav.querySelector(selector).getBoundingClientRect();
+                return [r.x, r.y];
+              }),
+            ]);
+            if (performance.now() - start < 650) requestAnimationFrame(sample);
+            else resolve(samples);
+          }
+          sample();
+        }),
+    );
+    await page.mouse.move(
+      bounds.x + bounds.width * 0.8,
+      bounds.y + bounds.height + 30,
+      { steps: 8 },
+    );
+    await page.mouse.move(fixedX, bounds.y + bounds.height + 30, { steps: 8 });
+    const frames = await heights;
+    assert(
+      frames.every((row) =>
+        row.slice(1).every((v, i) => v === frames[0][i + 1]),
+      ),
+      name + " moved navbar or icon row",
+    );
+    const samples = frames.map((row) => row[0]);
+    assert(
+      Math.min(...samples) < restingY - 1.5 &&
+        Math.max(...samples) > restingY + 1.5,
+      name + " horizontal drag produced no automatic bounce",
+    );
+
+    const canvas = bar.locator(".lg-selection canvas");
+    const original = await canvas.evaluate((c) => c.toDataURL());
+    await page.evaluate(() => window.setRefraction(0));
+    await page.waitForFunction(
+      (previous) =>
+        document.querySelector(".lg-selection canvas").toDataURL() !== previous,
+      original,
+    );
+    await page.evaluate(() => window.setRefraction(1));
+    await page.mouse.up();
+    assert.equal(await bar.locator("[aria-current=page]").innerText(), "Three");
+    assert.equal(
+      await canvas.count(),
+      0,
+      name + " left a stale tab image after release",
+    );
+    assert.equal(
+      await bar.locator(".lg-tab-viewport").evaluate((el) => el.style.clipPath),
+      "",
+    );
+    await page.waitForFunction(
+      () =>
+        document.querySelector(".lg-selection").style.translate === "" ||
+        document.querySelector(".lg-selection").style.translate === "0px 0px",
+    );
+    await page.mouse.move(
+      bounds.x + bounds.width * 0.3,
+      bounds.y + bounds.height / 2,
+    );
+    await bar.evaluate(
+      (el) =>
+        (el.style.background =
+          "repeating-linear-gradient(45deg,#444 0 4px,#aaa 4px 10px)"),
+    );
+    await page.mouse.down();
+    await page.waitForTimeout(150);
+    await page.mouse.up();
+    assert.equal(
+      await canvas.count(),
+      0,
+      name + " striped backdrop retained a stale image",
+    );
+    const slider = page.locator(".lg-slider input");
+    const sliderThumb = page.locator(".lg-knob"),
+      rest = await sliderThumb.boundingBox();
+    await page.mouse.move(rest.x + rest.width / 2, rest.y + rest.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(rest.x + 60, rest.y + rest.height / 2, {
+      steps: 8,
+    });
+    await page.waitForTimeout(300);
+    await verifyWarp(page, sliderThumb, name + " held slider");
+    await page.mouse.up();
+    await slider.focus();
+    await slider.press("End");
+    assert.equal(await slider.inputValue(), "100");
+
+    await page.waitForTimeout(250);
+    await verifyWarp(page, page.locator("#lens"), name + " patterned backdrop");
+    assert.deepEqual(errors, []);
+    console.log(name, browser.version(), "passed");
+  } finally {
+    await browser.close();
+  }
+}
+
+async function verifyWarp(page, lens, label) {
+  const crop = await lens.boundingBox();
+  const capture = async () =>
+    PNG.sync.read(await page.screenshot({ clip: crop }));
+  const before = await capture();
+  const saved = await lens.evaluate((el) => {
+    const mirror = el.querySelector("[inert] > span");
+    const values = [el.style.backdropFilter, mirror?.style.filter];
+    el.style.backdropFilter = "none";
+    if (mirror) mirror.style.filter = "none";
+    return values;
+  });
+  const after = await capture();
+  await lens.evaluate((el, [native, filtered]) => {
+    el.style.backdropFilter = native;
+    const mirror = el.querySelector("[inert] > span");
+    if (mirror) mirror.style.filter = filtered;
+  }, saved);
+  let changes = 0;
+  for (let i = 0; i < before.data.length; i += 4)
+    if (
+      [0, 1, 2].some(
+        (c) => Math.abs(before.data[i + c] - after.data[i + c]) > 5,
+      )
+    )
+      changes++;
+  assert(
+    changes > before.width * before.height * 0.012,
+    label + " produced only " + changes + " displaced pixels",
+  );
+}

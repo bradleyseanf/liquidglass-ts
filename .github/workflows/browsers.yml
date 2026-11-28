@@ -1,0 +1,30 @@
+name: Browser and package checks
+on:
+  push:
+    branches: [dev]
+  pull_request:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { browser: chrome, install: chrome }
+          - { browser: edge, install: msedge }
+          - { browser: firefox, install: firefox }
+          - { browser: webkit, install: webkit }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright-core install --with-deps ${{ matrix.install }}
+      - run: npm test -- ${{ matrix.browser }}
+      - if: matrix.browser == 'chrome'
+        run: npm pack --dry-run

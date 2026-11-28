@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>liquidglass-ts · Playground</title>
+    <link rel="stylesheet" href="./src/controls.css" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f3f2ee;
+        color: #232622;
+        font:
+          16px/1.45 -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          sans-serif;
+      }
+      main,
+      header {
+        max-width: 1160px;
+        margin: auto;
+        padding: 0 5vw;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        height: 74px;
+      }
+      header strong {
+        font-size: 18px;
+        letter-spacing: -0.055em;
+      }
+      a {
+        color: inherit;
+      }
+      header a {
+        font-size: 14px;
+      }
+      #scene {
+        position: relative;
+        overflow: hidden;
+        border-radius: 28px;
+        height: clamp(270px, 35vw, 425px);
+        background: #182927;
+        isolation: isolate;
+      }
+      #back {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+      #bubble {
+        position: absolute;
+        border-radius: 50%;
+        border: 1px solid #eafaff77;
+        touch-action: none;
+        cursor: grab;
+        background: transparent;
+      }
+      #bubble:active {
+        cursor: grabbing;
+      }
+      #bubble:focus-visible {
+        outline: 2px solid white;
+      }
+      .caption {
+        font-size: 14px;
+        color: #555e55;
+        margin: 10px 4px 32px;
+      }
+      .examples {
+        display: grid;
+        grid-template-columns: 1.6fr 1fr 1fr;
+        gap: 16px;
+      }
+      .sample {
+        min-width: 0;
+        overflow: hidden;
+        border-radius: 20px;
+        border: 1px solid #dadbd5;
+      }
+      .sample h2 {
+        font-size: 14px;
+        margin: 0;
+        padding: 13px 18px;
+        background: #fafaf7;
+      }
+      .well {
+        height: 125px;
+        display: grid;
+        place-items: center;
+        padding: 12px;
+        background: repeating-linear-gradient(
+          135deg,
+          #d7ded9 0 12px,
+          #e7ede5 12px 25px
+        );
+      }
+      .sample:nth-child(2) .well {
+        background: #e3ebea;
+      }
+      .sample:nth-child(3) .well {
+        background: #d1d9df;
+      }
+      .lg-slider {
+        max-width: 200px;
+      }
+      .lg-tabs {
+        min-width: 0;
+      }
+      footer {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        margin: 28px 2px 45px;
+      }
+      footer label {
+        font-weight: 600;
+      }
+      input[type="range"] {
+        accent-color: #426857;
+      }
+      output {
+        font:
+          14px ui-monospace,
+          monospace;
+      }
+      @media (max-width: 720px) {
+        .examples {
+          grid-template-columns: 1fr 1fr;
+        }
+        .sample:first-child {
+          grid-column: 1/-1;
+        }
+        .well {
+          height: 95px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <strong>liquidglass-ts</strong
+      ><a href="https://github.com/bradleyseanf/liquidglass-ts">GitHub</a>
+    </header>
+    <main>
+      <div id="scene">
+        <canvas
+          id="back"
+          aria-label="liquidglass-ts over a teal and amber backdrop"
+        ></canvas
+        ><button
+          id="bubble"
+          aria-label="Drag glass lens or move with arrow keys"
+        ></button>
+      </div>
+      <p class="caption">
+        Drag the lens across the lettering. Press and hold a control to see its
+        glass expand.
+      </p>
+      <section class="examples">
+        <div class="sample">
+          <h2>Tab bar</h2>
+          <div id="tabs" class="well"></div>
+        </div>
+        <div class="sample">
+          <h2>Slider</h2>
+          <div id="slider" class="well"></div>
+        </div>
+        <div class="sample">
+          <h2>Switch</h2>
+          <div id="toggle" class="well"></div>
+        </div>
+      </section>
+      <footer>
+        <label for="bend">Refraction</label
+        ><input id="bend" type="range" min="0" max="100" value="85" /><output
+          for="bend"
+          >85%</output
+        >
+      </footer>
+    </main>
+    <script type="module" src="./dist/site/playground.js"></script>
+  </body>
+</html>
