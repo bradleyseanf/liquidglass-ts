@@ -1,8 +1,12 @@
-[![Browser checks](https://github.com/bradleyseanf/liquidglass-ts/actions/workflows/browsers.yml/badge.svg?branch=dev)](https://github.com/bradleyseanf/liquidglass-ts/actions/workflows/browsers.yml) [![npm](https://img.shields.io/npm/v/liquidglass-ts)](https://www.npmjs.com/package/liquidglass-ts) [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+<p align="center">
+  <a href="https://github.com/bradleyseanf/liquidglass-ts/actions/workflows/browsers.yml"><img alt="Browser checks" src="https://github.com/bradleyseanf/liquidglass-ts/actions/workflows/browsers.yml/badge.svg?branch=dev"></a>
+  <a href="https://www.npmjs.com/package/liquidglass-ts"><img alt="npm version" src="https://img.shields.io/npm/v/liquidglass-ts"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue"></a>
+</p>
 
-# liquidglass-ts
-
-[![A glass lens refracting the liquidglass-ts wordmark](https://raw.githubusercontent.com/bradleyseanf/liquidglass-ts/main/assets/wordmark.png)](https://bradleyseanf.github.io/liquidglass-ts/)
+<p align="center">
+  <a href="https://bradleyseanf.github.io/liquidglass-ts/"><img alt="liquidglass-ts" width="232" src="https://raw.githubusercontent.com/bradleyseanf/liquidglass-ts/main/assets/wordmark.png"></a>
+</p>
 
 A drop-in, TypeScript-only take on glassmorphism, aiming for a 1:1 recreation of Apple’s Liquid Glass. Live lenses bend text and pictures as you drag. Controls expand and spring back when held. Zero runtime dependencies. No WebGL.
 
