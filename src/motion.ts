@@ -115,3 +115,28 @@ export function glassMotion(
     reset();
   };
 }
+
+/** Bind the default tab spring to an existing navbar and its visual thumb.
+ * Pass a dedicated visual layer: this owns its inline translate until cleanup.
+ * onFrame can redraw refraction and its aperture from the translated bounds.
+ * This does not change selection, capture the pointer, or trigger navigation.
+ */
+export function attachGlassTabMotion(
+  navbar: HTMLElement,
+  thumb: HTMLElement,
+  onFrame?: () => void,
+) {
+  const previous = thumb.style.getPropertyValue("translate");
+  const priority = thumb.style.getPropertyPriority("translate");
+  const stop = glassMotion(navbar, 8, (x, y) => {
+    thumb.style.translate = x || y ? x + "px " + y + "px" : "";
+    onFrame?.();
+  });
+  let disposed = false;
+  return () => {
+    if (disposed) return;
+    disposed = true;
+    stop();
+    thumb.style.setProperty("translate", previous, priority);
+  };
+}

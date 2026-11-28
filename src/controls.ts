@@ -1,4 +1,5 @@
-import { glassMotion } from "./motion.js";
+import { attachGlassTabMotion, glassMotion } from "./motion.js";
+export { attachGlassTabMotion } from "./motion.js";
 import { tabOptics } from "./tab-optics.js";
 import { attachGlass, type Material } from "./glass.js";
 
@@ -179,8 +180,7 @@ export function createTabBar(
   }
   select(0);
   const bar = attachGlass(surface);
-  const stopMotion = glassMotion(el, 8, (x, y) => {
-    thumb.style.translate = x || y ? x + "px " + y + "px" : "";
+  const stopMotion = attachGlassTabMotion(el, thumb, () => {
     if (el.hasAttribute("data-held")) drawLens();
   });
   const count = buttons.length;
