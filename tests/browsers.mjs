@@ -44,7 +44,19 @@ for (const name of targets.length
     );
     const selection = bar.locator(".lg-selection");
     // Let the initial press and lateral impulse settle before isolating each axis.
-    await page.waitForTimeout(1100);
+    await selection.evaluate(el => new Promise((resolve, reject) => {
+      const start = performance.now();
+      let previous, stable = 0;
+      function sample() {
+        const position = el.style.translate;
+        stable = position && previous === position ? stable + 1 : 0;
+        previous = position;
+        if (stable >= 5) resolve();
+        else if (performance.now() - start > 8000) reject(Error("Held tab never settled"));
+        else requestAnimationFrame(sample);
+      }
+      requestAnimationFrame(sample);
+    }));
     const heldBox = await selection.boundingBox(),
       restingY = heldBox.y;
     assert(
