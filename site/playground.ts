@@ -144,8 +144,10 @@ function update() {
   controls.forEach((c) => c.setMaterial(material()));
   draw();
 }
-strength.oninput = bend.oninput = update;
-tint.oninput = () => {
+for (const slider of [strength, bend]) {
+  slider.oninput = slider.onchange = update;
+}
+tint.oninput = tint.onchange = () => {
   if (!strength.valueAsNumber) strength.value = "35";
   update();
 };
