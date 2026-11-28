@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="142" height="42" viewBox="0 0 142 42" role="img" aria-label="Try Demo">
+  <defs>
+    <linearGradient id="glass" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#5e9097"/><stop offset=".42" stop-color="#235360"/><stop offset="1" stop-color="#123d49"/>
+    </linearGradient>
+    <linearGradient id="rim" x2=".3" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#d7f6fa"/><stop offset=".48" stop-color="#86aeb1"/><stop offset=".72" stop-color="#2a5964"/><stop offset="1" stop-color="#a8d7da"/>
+    </linearGradient>
+    <clipPath id="pill"><rect x="1" y="1" width="140" height="40" rx="20"/></clipPath>
+  </defs>
+  <g clip-path="url(#pill)">
+    <rect width="142" height="42" fill="url(#glass)"/>
+    <g fill="none" stroke="#a2e3e8" opacity=".45">
+      <path d="M-9 38Q10 38 15 23T37 -4 M-8 42Q14 39 20 24T43 -4 M-1 46Q21 39 26 25T49 -4"/>
+      <path d="M102 47Q117 41 123 24T153 -3 M109 47Q124 40 130 24T158 0"/>
+    </g>
+    <path d="M9 10Q14 3 25 3H115" fill="none" stroke="#fff" opacity=".56"/>
+  </g>
+  <rect x="1" y="1" width="140" height="40" rx="20" fill="none" stroke="url(#rim)" stroke-width="2"/>
+  <text x="71" y="26.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" font-weight="650" fill="white">Try Demo</text>
+</svg>

@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://github.com/bradleyseanf/liquidglass-ts/actions/workflows/browsers.yml"><img alt="Browser checks" src="https://github.com/bradleyseanf/liquidglass-ts/actions/workflows/browsers.yml/badge.svg?branch=dev"></a>
-  <a href="https://www.npmjs.com/package/liquidglass-ts"><img alt="npm version" src="https://img.shields.io/npm/v/liquidglass-ts"></a>
+  <a href="https://www.npmjs.com/package/liquidglass-ts"><img alt="npm version" src="https://img.shields.io/npm/v/liquidglass-ts/latest?cacheSeconds=300"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue"></a>
 </p>
 
@@ -13,7 +13,9 @@
 
 A drop-in, TypeScript-only take on glassmorphism, aiming for a 1:1 recreation of Apple’s Liquid Glass. Live lenses bend text and pictures as you drag. Controls expand and spring back when held. Zero runtime dependencies. No WebGL.
 
-**[Try the playground](https://bradleyseanf.github.io/liquidglass-ts/)** · Install with `npm install liquidglass-ts`.
+<p align="center"><a href="https://bradleyseanf.github.io/liquidglass-ts/"><img width="142" height="42" alt="Try Demo" src="https://raw.githubusercontent.com/bradleyseanf/liquidglass-ts/main/assets/try-demo.svg"></a></p>
+
+Install with `npm install liquidglass-ts`.
 
 ```ts
 import "liquidglass-ts/controls.css";
