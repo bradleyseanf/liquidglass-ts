@@ -18,7 +18,8 @@ export function mirrorBackdrop(
     "position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none;z-index:-1";
   layer.style.cssText = "position:absolute;inset:0;pointer-events:none;";
   layer.style.filter = "url(#" + filterId + ")";
-  veil.style.cssText = "position:absolute;inset:0;border-radius:inherit";
+  veil.style.cssText =
+    "position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 100vmax var(--lg-glass-tint,transparent)";
   clip.append(layer, veil);
   host.prepend(clip);
   let copy: HTMLElement | undefined,

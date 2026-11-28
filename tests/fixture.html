@@ -61,11 +61,13 @@
     document.body.append(control.element);
     control.setMaterial(full);
   }
-  attachGlass(
+  const lens = attachGlass(
     document.querySelector("#lens"),
     full,
     Infinity,
     document.querySelector("#pattern"),
   );
+  window.setTint = (tint, tintOpacity) =>
+    lens.setMaterial({ tint, tintOpacity });
   window.setRefraction = (value) => tabs.setMaterial({ refraction: value });
 </script>

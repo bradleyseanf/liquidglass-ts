@@ -11,6 +11,10 @@ export interface Material {
   refraction: number;
   depth: number;
   highlight: number;
+  /** A CSS color, such as "#000000" for smoked glass. */
+  tint?: string;
+  /** Tint strength from 0 to 1. A supplied color defaults to 0.25. */
+  tintOpacity?: number;
 }
 export const defaultMaterial: Material = {
   refraction: 0.72,
@@ -175,6 +179,13 @@ export class LiquidGlass {
       }
     }
     this.ctx.putImageData(output, 0, 0);
+    if (options.tint && options.tintOpacity !== 0) {
+      this.ctx.globalAlpha = clamp(options.tintOpacity ?? 0.25, 1);
+      this.ctx.fillStyle = "transparent";
+      this.ctx.fillStyle = options.tint;
+      this.ctx.fillRect(0, 0, w, h);
+      this.ctx.globalAlpha = 1;
+    }
     Object.assign(this.canvas.style, {
       width: lens.width + "px",
       height: lens.height + "px",
@@ -224,7 +235,12 @@ export function attachGlass(
   filter.append(image, warp);
   svg.append(filter);
   document.body.append(svg);
-  const props = ["backdrop-filter", "border-radius", "box-shadow"] as const;
+  const props = [
+    "backdrop-filter",
+    "border-radius",
+    "box-shadow",
+    "--lg-glass-tint",
+  ] as const;
   const previous = props.map((p) => element.style.getPropertyValue(p));
   let stopMirror: (() => void) | undefined,
     activeSource: HTMLElement | undefined;
@@ -240,8 +256,8 @@ export function attachGlass(
     )
       stopMirror = mirrorBackdrop(element, next, id);
     element.style.backdropFilter = stopMirror ? "none" : "url(#" + id + ")";
+    update();
   }
-  setBackdrop(source);
   let options = { ...initial };
   let lastKey = "";
   function update() {
@@ -255,6 +271,14 @@ export function attachGlass(
     const key = [w, h, shape.radius, shape.bend, shape.depth, shape.light].join(
       ",",
     );
+    const opacity = clamp(options.tintOpacity ?? 0.25, 1);
+    const tint =
+      options.tint && opacity && CSS.supports("color", options.tint)
+        ? `color-mix(in srgb, ${options.tint} ${opacity * 100}%, transparent)`
+        : "transparent";
+    element.style.setProperty("--lg-glass-tint", tint);
+    const fill = stopMirror ? "" : ", inset 0 0 0 100vmax var(--lg-glass-tint)";
+    element.style.boxShadow = `inset .5px 1px 1px rgba(255,255,255,${shape.light * 0.62}), inset -.6px -.8px .8px rgba(16,30,42,${shape.light * 0.3}), var(--lg-shadow,0 2px 5px #10182019)${fill}`;
     if (lastKey === key) return;
     lastKey = key;
     const map = displacement(shape, profile === "track"),
@@ -285,9 +309,9 @@ export function attachGlass(
     warp.setAttribute("scale", String(2 * peak));
     element.style.backdropFilter = stopMirror ? "none" : "url(#" + id + ")";
     element.style.borderRadius = shape.radius + "px";
-    element.style.boxShadow = `inset .5px 1px 1px rgba(255,255,255,${shape.light * 0.62}), inset -.6px -.8px .8px rgba(16,30,42,${shape.light * 0.3}), var(--lg-shadow,0 2px 5px #10182019)`;
   }
   const observer = new ResizeObserver(update);
+  setBackdrop(source);
   observer.observe(element);
   update();
   return {

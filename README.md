@@ -14,8 +14,8 @@
 A drop-in, TypeScript-only take on glassmorphism, aiming for a 1:1 recreation of Apple’s Liquid Glass. Live lenses bend text and pictures as you drag. Controls expand and spring back when held. Zero runtime dependencies. No WebGL.
 
 <p align="center"><a href="https://bradleyseanf.github.io/liquidglass-ts/"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/bradleyseanf/liquidglass-ts/main/assets/demo-pill-dark.png">
-  <img width="164" height="62" alt="Try Demo" src="https://raw.githubusercontent.com/bradleyseanf/liquidglass-ts/main/assets/demo-pill-light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/bradleyseanf/liquidglass-ts/main/assets/clear-bubble-dark.png">
+  <img width="164" height="62" alt="Try Demo" src="https://raw.githubusercontent.com/bradleyseanf/liquidglass-ts/main/assets/clear-bubble-light.png">
 </picture></a></p>
 
 Install with `npm install liquidglass-ts`.
@@ -42,5 +42,7 @@ document.body.append(wifi.element);
 | Tab bar mid-drag | <img width="310" alt="The glass selection refracts the Library and Favorites tabs" src="https://raw.githubusercontent.com/bradleyseanf/liquidglass-ts/main/assets/tab-bar-held.png"> |
 | Slider mid-drag | <img width="205" alt="Expanded glass slider thumb bending the blue track" src="https://raw.githubusercontent.com/bradleyseanf/liquidglass-ts/main/assets/slider-held.png"> |
 | Switch held on | <img width="106" alt="Expanded switch lens revealing the green rail" src="https://raw.githubusercontent.com/bradleyseanf/liquidglass-ts/main/assets/switch-held.png"> |
+
+For smoked glass, call `setMaterial({ tint: "#000000", tintOpacity: 0.35 })` on a lens or control. Choose another CSS color for a colored tint, or set opacity to zero for clear glass. Canvas lenses take the same options in `draw`.
 
 For HTML lenses, position the overlay above a separate backdrop element and pass both to `attachGlass`. For canvas lenses, redraw after the source or lens moves.

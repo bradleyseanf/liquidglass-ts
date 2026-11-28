@@ -168,6 +168,20 @@ for (const name of targets.length
 
     await page.waitForTimeout(250);
     await verifyWarp(page, page.locator("#lens"), name + " patterned backdrop");
+    const lens = page.locator("#lens");
+    for (const [color, expected] of [
+      ["#000000", [0, 0, 0]],
+      ["#f82864", [248, 40, 100]],
+    ]) {
+      await page.evaluate((color) => window.setTint(color, 1), color);
+      const png = PNG.sync.read(await lens.screenshot());
+      const center =
+        (Math.floor(png.height / 2) * png.width + Math.floor(png.width / 2)) *
+        4;
+      expected.forEach((v, i) =>
+        assert(Math.abs(png.data[center + i] - v) < 3, name + " tint " + color),
+      );
+    }
     assert.deepEqual(errors, []);
     console.log(name, browser.version(), "passed");
   } finally {

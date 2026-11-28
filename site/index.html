@@ -117,6 +117,7 @@
         display: flex;
         align-items: center;
         gap: 18px;
+        flex-wrap: wrap;
         margin: 28px 2px 45px;
       }
       footer label {
@@ -183,6 +184,16 @@
           for="bend"
           >85%</output
         >
+        <label for="tint">Tint</label
+        ><input type="color" id="tint" value="#000000" />
+        <label for="tint-strength">Tint strength</label
+        ><input
+          type="range"
+          id="tint-strength"
+          min="0"
+          max="100"
+          value="0"
+        /><output for="tint-strength">0%</output>
       </footer>
     </main>
     <script type="module" src="./dist/site/playground.js"></script>

@@ -17,6 +17,15 @@ const ctx = back.getContext("2d")!;
 let u = 0.16,
   v = 0.5,
   refraction = 0.85;
+const tint = get<HTMLInputElement>("tint");
+const strength = get<HTMLInputElement>("tint-strength");
+const material = () => ({
+  refraction,
+  depth: 1,
+  highlight: 0.9,
+  tint: tint.value,
+  tintOpacity: strength.valueAsNumber / 100,
+});
 function draw() {
   const w = scene.clientWidth,
     h = scene.clientHeight,
@@ -28,7 +37,7 @@ function draw() {
     w,
     h,
     { x, y, width: d, height: d, radius: d / 2 },
-    { refraction, depth: 1, highlight: 0.9 },
+    material(),
   );
   Object.assign(handle.style, {
     left: x + "px",
@@ -129,12 +138,17 @@ const bend = get<HTMLInputElement>("bend");
 function update() {
   refraction = bend.valueAsNumber / 100;
   document.querySelector("output")!.value = bend.value + "%";
-  controls.forEach((c) =>
-    c.setMaterial({ refraction, depth: 1, highlight: 0.9 }),
-  );
+  document.querySelector<HTMLOutputElement>(
+    'output[for="tint-strength"]',
+  )!.value = strength.value + "%";
+  controls.forEach((c) => c.setMaterial(material()));
   draw();
 }
-bend.oninput = update;
+strength.oninput = bend.oninput = update;
+tint.oninput = () => {
+  if (!strength.valueAsNumber) strength.value = "35";
+  update();
+};
 new ResizeObserver(backdrop).observe(scene);
 backdrop();
 update();
