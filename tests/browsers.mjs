@@ -1,13 +1,13 @@
 // Exercise actual composited pixels: accepting CSS filter syntax is insufficient.
 import assert from "node:assert/strict";
-import {launch,openFixture} from "./browser-fixture.mjs";
+import { launch, openFixture } from "./browser-fixture.mjs";
 import { PNG } from "pngjs";
 
 const targets = process.argv.slice(2);
 for (const name of targets.length
   ? targets
   : ["chrome", "edge", "firefox", "webkit"]) {
-  const browser=await launch(name);
+  const browser = await launch(name);
   try {
     const page = await browser.newPage({
       viewport: { width: 1000, height: 850 },
@@ -36,8 +36,9 @@ for (const name of targets.length
       bounds.y + bounds.height / 2,
     );
     await page.mouse.down();
+    const fixedX = Math.round(bounds.x + bounds.width * 0.41);
     await page.mouse.move(
-      bounds.x + bounds.width * 0.41,
+      fixedX,
       bounds.y + bounds.height / 2,
       { steps: 12 },
     );
@@ -51,9 +52,8 @@ for (const name of targets.length
         restingY + heldBox.height - bounds.y - bounds.height > 1,
       name + " held lens must extend beyond both navbar edges",
     );
-    const fixedX = bounds.x + bounds.width * 0.41;
     for (const y of [bounds.y - 30, bounds.y + bounds.height + 30]) {
-      await page.mouse.move(fixedX + (y < bounds.y ? 2 : -2), y, { steps: 5 });
+      await page.mouse.move(fixedX, y, { steps: 5 });
       await page.waitForTimeout(200);
       assert(
         Math.abs((await selection.boundingBox()).y - restingY) < 0.5,
