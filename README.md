@@ -5,7 +5,10 @@
 </p>
 
 <p align="center">
-  <a href="https://bradleyseanf.github.io/liquidglass-ts/"><img alt="liquidglass-ts" width="232" src="https://raw.githubusercontent.com/bradleyseanf/liquidglass-ts/main/assets/wordmark.png"></a>
+  <a href="https://bradleyseanf.github.io/liquidglass-ts/"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/bradleyseanf/liquidglass-ts/main/assets/wordmark-dark.svg">
+    <img alt="liquidglass-ts" width="232" src="https://raw.githubusercontent.com/bradleyseanf/liquidglass-ts/main/assets/wordmark-light.svg">
+  </picture></a>
 </p>
 
 A drop-in, TypeScript-only take on glassmorphism, aiming for a 1:1 recreation of Apple’s Liquid Glass. Live lenses bend text and pictures as you drag. Controls expand and spring back when held. Zero runtime dependencies. No WebGL.
