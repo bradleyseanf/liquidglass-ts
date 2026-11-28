@@ -13,7 +13,10 @@
 
 A drop-in, TypeScript-only take on glassmorphism, aiming for a 1:1 recreation of Apple’s Liquid Glass. Live lenses bend text and pictures as you drag. Controls expand and spring back when held. Zero runtime dependencies. No WebGL.
 
-<p align="center"><a href="https://bradleyseanf.github.io/liquidglass-ts/"><img width="142" height="42" alt="Try Demo" src="https://raw.githubusercontent.com/bradleyseanf/liquidglass-ts/main/assets/try-demo.svg"></a></p>
+<p align="center"><a href="https://bradleyseanf.github.io/liquidglass-ts/"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/bradleyseanf/liquidglass-ts/main/assets/try-demo-dark.png">
+  <img width="150" height="50" alt="Try Demo" src="https://raw.githubusercontent.com/bradleyseanf/liquidglass-ts/main/assets/try-demo-light.png">
+</picture></a></p>
 
 Install with `npm install liquidglass-ts`.
 
