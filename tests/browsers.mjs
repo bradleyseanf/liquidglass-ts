@@ -196,6 +196,7 @@ for (const name of targets.length
     }
     await checkBackdrop(page);
     await checkControls(page);
+    await checkExistingNavbarSpring(page);
     assert.deepEqual(errors, []);
     console.log(name, browser.version(), "passed");
   } finally {
@@ -233,4 +234,62 @@ async function verifyWarp(page, lens, label) {
     changes > before.width * before.height * 0.012,
     label + " produced only " + changes + " displaced pixels",
   );
+}
+
+async function checkExistingNavbarSpring(page) {
+  const results = await page.evaluate(async () => {
+    const { attachGlassTabMotion } = await import("/dist/src/controls.js");
+    const nav = document.createElement("nav");
+    const thumb = document.createElement("span");
+    thumb.style.translate = "2px 0px";
+    nav.append(thumb);
+    document.body.append(nav);
+    let painted = 0, activated = 0;
+    nav.addEventListener("click", () => activated++);
+    const cleanup = attachGlassTabMotion(nav, thumb, () => painted++);
+    const pointer = (type, clientX) =>
+      nav.dispatchEvent(new PointerEvent(type, {
+        bubbles: true, pointerId: 60, pointerType: "touch", button: 0, clientX,
+      }));
+    async function frames(count) {
+      const samples = [];
+      for (let i = 0; i < count; i++) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        const xy = thumb.style.translate.split(" ").map(parseFloat);
+        samples.push(xy.length === 2 ? xy : [0, 0]);
+      }
+      return samples;
+    }
+    pointer("pointerdown", 30);
+    const press = await frames(12);
+    pointer("pointermove", 70);
+    const forward = await frames(8);
+    pointer("pointermove", 30);
+    const reverse = await frames(8);
+    pointer("pointercancel", 30);
+    const start = performance.now();
+    while (thumb.style.translate && performance.now() - start < 4000)
+      await frames(1);
+    const settled = thumb.style.translate === "";
+    cleanup();
+    cleanup();
+    const calls = painted;
+    pointer("pointerdown", 30);
+    await frames(4);
+    const result = {
+      lifted: press.some(([, y]) => y < -1),
+      forward: forward.some(([x]) => x < -0.5),
+      reverse: reverse.some(([x]) => x > 0.5),
+      settled,
+      restored: thumb.style.translate === "2px" || thumb.style.translate === "2px 0px",
+      frozen: calls === painted,
+      activated,
+    };
+    nav.remove();
+    return result;
+  });
+  assert.deepEqual(results, {
+    lifted: true, forward: true, reverse: true, settled: true,
+    restored: true, frozen: true, activated: 0,
+  });
 }
