@@ -33,7 +33,8 @@ document.body.append(wifi.element);
 | --- | --- |
 | Lens over HTML text or pictures | `attachGlass(overlay, material, radius, backdrop)` |
 | Lens over a canvas you draw | `new LiquidGlass().draw(…)` |
-| Tab bar | `createTabBar` |
+| Tab bar with built-in spring motion | `createTabBar` |
+| Keep an existing navbar and add the same spring | `attachGlassTabMotion(navbar, thumb, onFrame?)` from `liquidglass-ts/controls` |
 | Slider | `createGlassSlider` |
 | Switch | `createGlassSwitch` |
 
@@ -54,3 +55,16 @@ The control constructors call `onChange` once with the initial value. Sliders re
 Run `npm ci` to install the development dependencies and `npm run dev` to build and serve the playground. The library lives in `src/` and the playground lives in `site/`.
 
 To run the browser checks for one engine, install it with `npx playwright-core install --with-deps firefox` and run `npm test -- firefox`. The full `npm test` suite uses Chrome, Edge, Firefox, and WebKit.
+
+### Spring motion for existing markup
+
+`createTabBar`, `createGlassSlider`, and `createGlassSwitch` include their spring by default. If you keep your own navbar and routing, attach the same tab spring once to its visual thumb:
+
+```ts
+import { attachGlassTabMotion } from "liquidglass-ts/controls";
+
+const detach = attachGlassTabMotion(navbar, visualThumb, redrawOptics);
+// Call detach() when unmounting.
+```
+
+Use a dedicated thumb layer; the binding owns its inline `translate` while mounted. The optional callback runs after translation so your refraction and cutout can follow the lens. The binding respects reduced motion and leaves navigation, hit targets, and pointer capture to your navbar. The low-level optical renderer alone does not install gestures.
